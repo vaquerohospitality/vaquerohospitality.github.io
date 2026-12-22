@@ -211,6 +211,11 @@ html[data-theme=dark] .ic{background:rgba(192,100,59,.18);color:#e8a07c}
 var FIN = 'https://script.google.com/a/macros/vaquerohospitality.com/s/AKfycbyNguFiwHdv_XV56bg1_Ams780Rfdwc7xq0ld-AcIx7HueNrtm5TVBsJmX_yuxg9fcNrA/exec';
 var CEO = 'https://script.google.com/a/macros/vaquerohospitality.com/s/AKfycby9TGkPD_kZx_uQoZhSF_El_5JeTXL5a1I_uRaZYuBtiU2L1tW3RVRZiy0gx4GWudDs0w/exec';
 /* ?setup=1 in Safari (not from the Home Screen): show how to add the icon. */
+/* Phone key (22/12/2026): Safari on an iPhone will not send the Google session to the launcher
+   from this page, so a paired phone calls the launcher's open endpoint with its own key instead,
+   and gets percentages without the pound figures. Pair it from a signed-in computer. */
+var PHONE = 'https://script.google.com/macros/s/AKfycbxJD0fnO85b9jmPA8PxOKogRLC_In7_Oa9qbg1Ou_24-PIJYymDSVZ7HbfA1alUDlMacg/exec';
+function vqKey() { try { return localStorage.getItem('vqKey') || ''; } catch (e) { return ''; } }
 var homeScreen = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
 if (/[?&]setup=1/.test(location.search) && !homeScreen) document.getElementById('setup').style.display = 'block';
 var splash = document.getElementById('splash');
@@ -263,24 +268,30 @@ function tone(v, up) { return v == null ? '' : (v >= 0) === up ? 'g' : 'r'; }
 function chip(text, t) { return '<span class="chip ' + t + '">' + esc(text) + '</span>'; }
 function drawPulse() {
   if (!P) return;
+  // A paired phone gets percentages only, so leave out the two metrics that are money.
+  var red = !!P.redacted;
+  var kpis = red ? KPIS.filter(function (c) { return c.k !== 'ebitda'; }) : KPIS;
+  var mets = red ? METS.filter(function (m) { return m[0] !== 'revenue' && m[0] !== 'ebitda'; }) : METS;
+  if (red && (pMet === 'revenue' || pMet === 'ebitda')) pMet = 'margin';
   var ar = getLang() === 'ar';
   document.getElementById('outTabs').innerHTML = OUTS.map(function (o) { return '<button type="button" data-o="' + o + '" class="' + (o === pOut ? 'on' : '') + '">' + esc(tr(o)) + '</button>'; }).join('');
   var g = P.groups[pOut] || {};
-  document.getElementById('kpis').innerHTML = KPIS.map(function (c) {
+  document.getElementById('kpis').innerHTML = kpis.map(function (c) {
     var x = g[c.k] || {};
     var ly = x.vsLy == null ? chip(tr('no 2025 base'), '') : chip(dLy(c.k, x) + ' ' + tr('vs 2025'), tone(x.vsLy, c.up));
     return '<div class="kpi"><div class="kl">' + esc(tr(c.l)) + (c.s ? '<small>' + esc(tr(c.s)) + '</small>' : '') + '</div><div class="kv">' + val(c.k, x.a) + '</div>' + ly + chip(dB(c.k, x) + ' ' + tr('vs budget'), tone(x.vsB, c.up)) + '</div>';
   }).join('');
-  document.getElementById('metTabs').innerHTML = METS.map(function (m) { return '<button type="button" data-m="' + m[0] + '" class="' + (m[0] === pMet ? 'on' : '') + '">' + esc(tr(m[1])) + '</button>'; }).join('');
-  var up = KPIS.filter(function (c) { return c.k === pMet; })[0].up;
-  var head = '<tr><th></th><th>' + esc(tr(isMoney(pMet) ? (METS.filter(function (m) { return m[0] === pMet; })[0][1] + ' 2025') : '2025')) + '</th><th>' + esc(tr('2026 actual')) + '</th><th>' + esc(tr('2026 budget')) + '</th><th>' + esc(tr('vs 2025')) + '</th><th>' + esc(tr('vs budget')) + '</th></tr>';
+  document.getElementById('metTabs').innerHTML = mets.map(function (m) { return '<button type="button" data-m="' + m[0] + '" class="' + (m[0] === pMet ? 'on' : '') + '">' + esc(tr(m[1])) + '</button>'; }).join('');
+  var up = kpis.filter(function (c) { return c.k === pMet; })[0].up;
+  var head = '<tr><th></th><th>' + esc(tr(isMoney(pMet) ? (mets.filter(function (m) { return m[0] === pMet; })[0][1] + ' 2025') : '2025')) + '</th><th>' + esc(tr('2026 actual')) + '</th><th>' + esc(tr('2026 budget')) + '</th><th>' + esc(tr('vs 2025')) + '</th><th>' + esc(tr('vs budget')) + '</th></tr>';
   var body = ROWS.map(function (r) {
     var x = (P.groups[r[0]] || {})[pMet] || {}, gg = P.groups[r[0]] || {};
     var dot = function (v) { var t = tone(v, up); return t ? '<i class="d' + t + '"></i>' : ''; };
     return '<tr class="' + r[1] + '"><td>' + (r[1] === 'sub' ? '· ' : '') + esc(tr(r[0])) + '</td><td>' + val(pMet, x.ly) + '</td><td>' + val(pMet, x.a) + '</td><td>' + val(pMet, x.b) + '</td><td>' + (x.vsLy == null ? '—' : dot(x.vsLy) + dLy(pMet, x) + (gg.lfl ? ' *' : '')) + '</td><td>' + dot(x.vsB) + dB(pMet, x) + '</td></tr>';
   }).join('');
   document.getElementById('ptab').innerHTML = '<thead>' + head + '</thead><tbody>' + body + '</tbody>';
-  document.getElementById('pnote').textContent = tr(P.asOf) + ' · ' + tr('* vs 2025 like-for-like: Riah has no 2025 base and is left out on both sides.');
+  document.getElementById('pnote').textContent = tr(P.asOf) + ' · ' + tr('* vs 2025 like-for-like: Riah has no 2025 base and is left out on both sides.') +
+    (red ? ' · ' + tr('Percentages only on a paired phone; open on a computer for the figures.') : '');
 }
 function renderPulse(p) {
   var box = document.getElementById('pulseBox');
@@ -304,7 +315,12 @@ var AR = {
   'Dashboard': 'لوحة المؤشرات', 'Vaquero Hospitality Dashboard': 'لوحة مؤشرات فاكيرو', 'Scorecard for the whole group': 'مؤشرات الأداء للمجموعة كلها', 'Finance': 'المالية', 'Payables': 'المدفوعات', 'Operations / F&B': 'التشغيل / الأغذية والمشروبات',
   'Cost Control': 'مراقبة التكاليف', 'P&Ls': 'الأرباح والخسائر', 'Outlet P&Ls': 'أرباح وخسائر الفروع', 'Catering P&L': 'أرباح وخسائر الكيترينج', 'HR': 'الموارد البشرية', 'Chicha Cairo': 'تشيتشا القاهرة', 'Bank': 'البنك',
   'Each app only opens for the people who have access to it.': 'كل تطبيق يفتح فقط لمن لديه صلاحية.',
-  'more': 'أخرى', 'Performance': 'الأداء', 'Full dashboard': 'اللوحة الكاملة', 'Open your apps': 'افتح تطبيقاتك', 'Sign in on a computer to see your summary.': 'سجّل الدخول من الكمبيوتر لعرض الملخص.', 'Group': 'المجموعة', 'Luma': 'لوما', 'Riah': 'رياح', 'Barten': 'بارتن', 'Char': 'تشار', 'Chicha': 'تشيتشا',
+  'more': 'أخرى', 'Performance': 'الأداء', 'Full dashboard': 'اللوحة الكاملة', 'Open your apps': 'افتح تطبيقاتك', 'Pair this phone': 'اربط هذا الهاتف',
+  'Pair this phone, or sign in on a computer, to see your summary.': 'اربط هذا الهاتف أو سجّل الدخول من الكمبيوتر لعرض الملخص.',
+  'On your computer open the launcher and tap "Pair this phone", then type the code here.': 'من الكمبيوتر افتح التطبيق واضغط "اربط هذا الهاتف"، ثم اكتب الرمز هنا.',
+  'That code did not work. Make a new one on your computer.': 'الرمز غير صالح. أنشئ رمزًا جديدًا من الكمبيوتر.',
+  'Could not reach the launcher. Try again in a moment.': 'تعذّر الوصول. حاول بعد قليل.',
+  'Percentages only on a paired phone; open on a computer for the figures.': 'نسب فقط على الهاتف المرتبط؛ افتح من الكمبيوتر لعرض الأرقام.', 'Sign in on a computer to see your summary.': 'سجّل الدخول من الكمبيوتر لعرض الملخص.', 'Group': 'المجموعة', 'Luma': 'لوما', 'Riah': 'رياح', 'Barten': 'بارتن', 'Char': 'تشار', 'Chicha': 'تشيتشا',
   'Vaquero (VQC)': 'فاكيرو (VQC)', 'Umami': 'أومامي', 'Revenue': 'الإيرادات', 'EBITDA': 'EBITDA', 'EBITDA margin': 'هامش EBITDA', 'F&B cost': 'تكلفة الأغذية والمشروبات',
   'Payroll': 'الرواتب', 'incl. Head Office': 'شاملة الإدارة', 'excl. Head Office': 'بدون الإدارة', "as in Finance's P&L": 'كما في أرباح وخسائر المالية',
   'vs 2025': 'مقابل 2025', 'vs budget': 'مقابل الميزانية', 'no 2025 base': 'لا يوجد أساس 2025', '2026 actual': 'فعلي 2026', '2026 budget': 'ميزانية 2026',
@@ -352,7 +368,8 @@ document.getElementById('todayList').addEventListener('click', function (e) { va
 try { var saved = JSON.parse(localStorage.getItem('vqHome') || 'null'); if (saved && saved.ok) render(saved); } catch (e) {}
 applyLang();
 window.vqToday = function (d) {
-  if (!d || !d.ok) return;
+  // A key that has run out gets the same silent nothing, so drop it and let noAnswer offer pairing again.
+  if (!d || !d.ok) { if (vqKey()) { try { localStorage.removeItem('vqKey'); } catch (e) {} } return; }
   try { localStorage.setItem('vqHome', JSON.stringify(d)); localStorage.setItem('vqCeo', d.admin ? '1' : '0'); } catch (e) {}
   render(d);
 };
@@ -362,11 +379,33 @@ function noAnswer() {
   if (me) return;
   var box = document.getElementById('todayBox'), list = document.getElementById('todayList');
   box.hidden = false;
-  list.innerHTML = '<a class="item" href="#" id="openApps"><span class="dot"></span><span class="txt">' + esc(tr('Open your apps')) + '</span><span class="chev">&#8250;</span></a>' +
-    '<div class="empty">' + esc(tr('Sign in on a computer to see your summary.')) + '</div>';
+  var pair = PHONE ? '<a class="item" href="#" id="pairPhone"><span class="dot"></span><span class="txt">' + esc(tr('Pair this phone')) + '</span><span class="chev">&#8250;</span></a>' : '';
+  list.innerHTML = '<a class="item" href="#" id="openApps"><span class="dot"></span><span class="txt">' + esc(tr('Open your apps')) + '</span><span class="chev">&#8250;</span></a>' + pair +
+    '<div class="empty">' + esc(tr(PHONE ? 'Pair this phone, or sign in on a computer, to see your summary.' : 'Sign in on a computer to see your summary.')) + '</div>';
   document.getElementById('openApps').addEventListener('click', function (e) { e.preventDefault(); menu(true); });
+  if (PHONE) document.getElementById('pairPhone').addEventListener('click', function (e) {
+    e.preventDefault();
+    var c = prompt(tr('On your computer open the launcher and tap "Pair this phone", then type the code here.'));
+    if (!c) return;
+    var s = document.createElement('script');
+    s.src = PHONE + '?pairClaim=' + encodeURIComponent(c) + '&cb=vqPaired&t=' + Date.now();
+    s.onerror = function () { alert(tr('Could not reach the launcher. Try again in a moment.')); };
+    document.body.appendChild(s);
+  });
 }
-(function () { var s = document.createElement('script'); s.async = true; s.src = FIN + '?homeToday=1&cb=vqToday&t=' + Date.now(); s.onerror = noAnswer; document.body.appendChild(s); setTimeout(noAnswer, 6000); })();
+window.vqPaired = function (d) {
+  if (!d || !d.ok || !d.key) { alert(tr('That code did not work. Make a new one on your computer.')); return; }
+  try { localStorage.setItem('vqKey', d.key); } catch (e) {}
+  location.reload();
+};
+(function () {
+  var k = vqKey(), s = document.createElement('script');
+  s.async = true;
+  s.src = (k && PHONE ? PHONE + '?homeToday=1&k=' + encodeURIComponent(k) : FIN + '?homeToday=1') + '&cb=vqToday&t=' + Date.now();
+  s.onerror = noAnswer;
+  document.body.appendChild(s);
+  setTimeout(noAnswer, 6000);
+})();
 /* Press and hold the logo: opens the dashboard (admins; anyone else gets "No access" there). */
 (function () {
   var logo = document.getElementById('logo'), hold = null;
