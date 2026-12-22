@@ -304,7 +304,7 @@ var AR = {
   'Dashboard': 'لوحة المؤشرات', 'Vaquero Hospitality Dashboard': 'لوحة مؤشرات فاكيرو', 'Scorecard for the whole group': 'مؤشرات الأداء للمجموعة كلها', 'Finance': 'المالية', 'Payables': 'المدفوعات', 'Operations / F&B': 'التشغيل / الأغذية والمشروبات',
   'Cost Control': 'مراقبة التكاليف', 'P&Ls': 'الأرباح والخسائر', 'Outlet P&Ls': 'أرباح وخسائر الفروع', 'Catering P&L': 'أرباح وخسائر الكيترينج', 'HR': 'الموارد البشرية', 'Chicha Cairo': 'تشيتشا القاهرة', 'Bank': 'البنك',
   'Each app only opens for the people who have access to it.': 'كل تطبيق يفتح فقط لمن لديه صلاحية.',
-  'more': 'أخرى', 'Performance': 'الأداء', 'Full dashboard': 'اللوحة الكاملة', 'Group': 'المجموعة', 'Luma': 'لوما', 'Riah': 'رياح', 'Barten': 'بارتن', 'Char': 'تشار', 'Chicha': 'تشيتشا',
+  'more': 'أخرى', 'Performance': 'الأداء', 'Full dashboard': 'اللوحة الكاملة', 'Open your apps': 'افتح تطبيقاتك', 'Sign in on a computer to see your summary.': 'سجّل الدخول من الكمبيوتر لعرض الملخص.', 'Group': 'المجموعة', 'Luma': 'لوما', 'Riah': 'رياح', 'Barten': 'بارتن', 'Char': 'تشار', 'Chicha': 'تشيتشا',
   'Vaquero (VQC)': 'فاكيرو (VQC)', 'Umami': 'أومامي', 'Revenue': 'الإيرادات', 'EBITDA': 'EBITDA', 'EBITDA margin': 'هامش EBITDA', 'F&B cost': 'تكلفة الأغذية والمشروبات',
   'Payroll': 'الرواتب', 'incl. Head Office': 'شاملة الإدارة', 'excl. Head Office': 'بدون الإدارة', "as in Finance's P&L": 'كما في أرباح وخسائر المالية',
   'vs 2025': 'مقابل 2025', 'vs budget': 'مقابل الميزانية', 'no 2025 base': 'لا يوجد أساس 2025', '2026 actual': 'فعلي 2026', '2026 budget': 'ميزانية 2026',
@@ -356,7 +356,17 @@ window.vqToday = function (d) {
   try { localStorage.setItem('vqHome', JSON.stringify(d)); localStorage.setItem('vqCeo', d.admin ? '1' : '0'); } catch (e) {}
   render(d);
 };
-(function () { var s = document.createElement('script'); s.async = true; s.src = FIN + '?homeToday=1&cb=vqToday&t=' + Date.now(); document.body.appendChild(s); })();
+/* If that answer never comes (not signed in, or Safari on iPhone blocking the cross-site session),
+   the main area would stay empty, so show the apps and say where the summary lives. */
+function noAnswer() {
+  if (me) return;
+  var box = document.getElementById('todayBox'), list = document.getElementById('todayList');
+  box.hidden = false;
+  list.innerHTML = '<a class="item" href="#" id="openApps"><span class="dot"></span><span class="txt">' + esc(tr('Open your apps')) + '</span><span class="chev">&#8250;</span></a>' +
+    '<div class="empty">' + esc(tr('Sign in on a computer to see your summary.')) + '</div>';
+  document.getElementById('openApps').addEventListener('click', function (e) { e.preventDefault(); menu(true); });
+}
+(function () { var s = document.createElement('script'); s.async = true; s.src = FIN + '?homeToday=1&cb=vqToday&t=' + Date.now(); s.onerror = noAnswer; document.body.appendChild(s); setTimeout(noAnswer, 6000); })();
 /* Press and hold the logo: opens the dashboard (admins; anyone else gets "No access" there). */
 (function () {
   var logo = document.getElementById('logo'), hold = null;
